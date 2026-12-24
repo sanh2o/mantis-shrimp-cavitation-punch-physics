@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { bernoulliDropKpa, cavOnsetSpeedMs, cavitationIndex } from '../web/js/model.js';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const data = JSON.parse(fs.readFileSync(path.join(root, 'web/data/study.json'), 'utf8'));
+
+test('0 m/s drop is 0 kPa', () => assert.equal(bernoulliDropKpa(0), 0));
+test('23 m/s mantis strike drops >250 kPa', () => assert.ok(bernoulliDropKpa(23) > 250));
+test('surface cavitation onset is ~13.9 m/s', () => assert.ok(cavOnsetSpeedMs(0) > 13.5 && cavOnsetSpeedMs(0) < 14.5));
+test('deeper water raises cavitation onset speed', () => assert.ok(cavOnsetSpeedMs(50) > cavOnsetSpeedMs(1)));
+test('human punch (4 m/s) cannot cavitate', () => assert.ok(cavitationIndex(4, 1) < 0.4));
+test('mantis shrimp (23 m/s) strongly cavitates at 5 m', () => assert.ok(cavitationIndex(23, 5) > 1.3));
+test('snapping shrimp (32 m/s) exceeds mantis index', () => assert.ok(cavitationIndex(32, 1) > cavitationIndex(23, 1)));
+test('bernoulli drop scales as v^2', () => assert.ok(Math.abs(bernoulliDropKpa(20) / bernoulliDropKpa(10) - 4) < 1e-9));
+test('pressure drop higher in denser seawater', () => assert.ok(bernoulliDropKpa(20, 1025) > bernoulliDropKpa(20, 1000)));
+test('50 m depth onset > 30 m/s', () => assert.ok(cavOnsetSpeedMs(50) > 30));
+test('strikers sorted ascending', () => { for (let i = 0; i < 4; i++) assert.ok(data.strikers[i].v_ms < data.strikers[i + 1].v_ms); });
+test('dataset has 5 strikers', () => assert.equal(data.strikers.length, 5));
